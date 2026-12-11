@@ -1,4 +1,4 @@
-﻿@'
+
 # WEB-KHATA — Digital Self-Help Group (SHG) Ledger & Micro-Finance Portal
 
 A full-stack MERN web application built to digitize bookkeeping, thrift savings tracking, internal micro-loan disbursement, EMI repayment schedules, and financial transparency for Self-Help Groups (SHGs).
