@@ -1,16 +1,15 @@
-﻿const express = require("express");
-const bcrypt = require("bcryptjs");
-const User = require("../models/User");
-const { protect, adminOnly } = require("../middleware/authMiddleware");
+﻿import express from "express";
+import bcrypt from "bcryptjs";
+import User from "../models/User.js";
+import { protect, adminOnly } from "../middleware/auth.js";
 
 const router = express.Router();
 
 // GET /api/members
 router.get("/", protect, async (req, res) => {
   try {
-    const filter = { shg: req.user.shg };
-    const fields = req.user.role === "admin" ? "-password" : "memberId name role status joinedAt totalSavings";
-    const members = await User.find(filter).select(fields).sort({ memberId: 1 });
+    const fields = req.user.role === "admin" ? "-password" : "memberId name role status createdAt totalSavings";
+    const members = await User.find({}).select(fields).sort({ memberId: 1 });
     res.json(members);
   } catch (err) {
     res.status(500).json({ message: "Failed to fetch members.", error: err.message });
@@ -32,7 +31,6 @@ router.post("/", protect, adminOnly, async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password || "123456", 10);
     const member = await User.create({
-      shg: req.user.shg,
       memberId: memberId.trim().toUpperCase(),
       name: name.trim(),
       phone: phone.trim(),
@@ -51,7 +49,7 @@ router.post("/", protect, adminOnly, async (req, res) => {
 // PATCH /api/members/:id/status (Admin only)
 router.patch("/:id/status", protect, adminOnly, async (req, res) => {
   try {
-    const member = await User.findOne({ _id: req.params.id, shg: req.user.shg });
+    const member = await User.findById(req.params.id);
     if (!member) return res.status(404).json({ message: "Member not found." });
 
     member.status = member.status === "Active" ? "Inactive" : "Active";
@@ -65,7 +63,7 @@ router.patch("/:id/status", protect, adminOnly, async (req, res) => {
 // PATCH /api/members/:id/reset-password (Admin resets forgotten password to 123456)
 router.patch("/:id/reset-password", protect, adminOnly, async (req, res) => {
   try {
-    const member = await User.findOne({ _id: req.params.id, shg: req.user.shg });
+    const member = await User.findById(req.params.id);
     if (!member) return res.status(404).json({ message: "Member not found." });
 
     member.password = await bcrypt.hash("123456", 10);
@@ -76,4 +74,4 @@ router.patch("/:id/reset-password", protect, adminOnly, async (req, res) => {
   }
 });
 
-module.exports = router;
+export default router;

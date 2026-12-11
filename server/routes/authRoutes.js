@@ -1,8 +1,9 @@
-﻿const express = require("express");
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const User = require("../models/User");
-const { protect } = require("../middleware/authMiddleware");
+﻿import express from "express";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import SHG from "../models/SHG.js";
+import User from "../models/User.js";
+import { protect } from "../middleware/auth.js";
 
 const router = express.Router();
 
@@ -14,7 +15,7 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ message: "Member ID and password are required." });
     }
 
-    const user = await User.findOne({ memberId: memberId.trim().toUpperCase() }).populate("shg");
+    const user = await User.findOne({ memberId: memberId.trim().toUpperCase() });
     if (!user) {
       return res.status(401).json({ message: "Invalid Member ID or password." });
     }
@@ -27,8 +28,9 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ message: "Invalid Member ID or password." });
     }
 
+    const shg = await SHG.findOne();
     const token = jwt.sign(
-      { id: user._id, role: user.role, shgId: user.shg._id },
+      { id: user._id, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
@@ -40,16 +42,17 @@ router.post("/login", async (req, res) => {
         memberId: user.memberId,
         name: user.name,
         role: user.role,
-        shgName: user.shg.name,
-        groupId: user.shg.groupId
+        shgName: shg?.name || "Spandana Mahila SHG",
+        groupId: shg?.groupId || "SHG-2026-01"
       }
     });
   } catch (err) {
+    console.error("Login Error:", err);
     res.status(500).json({ message: "Server error during login.", error: err.message });
   }
 });
 
-// PATCH /api/auth/change-password (Self-service for Admin & Member)
+// PATCH /api/auth/change-password
 router.patch("/change-password", protect, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
@@ -77,4 +80,4 @@ router.get("/me", protect, async (req, res) => {
   res.json(req.user);
 });
 
-module.exports = router;
+export default router;

@@ -1,20 +1,16 @@
-﻿const express = require("express");
-const Decimal = require("decimal.js");
-const Loan = require("../models/Loan");
-const Repayment = require("../models/Repayment");
-const User = require("../models/User");
-const { protect, adminOnly } = require("../middleware/authMiddleware");
+﻿import express from "express";
+import Decimal from "decimal.js";
+import Loan from "../models/Loan.js";
+import Repayment from "../models/Repayment.js";
+import User from "../models/User.js";
+import { protect, adminOnly } from "../middleware/auth.js";
 
 const router = express.Router();
 
-// GET /api/loans (Admin sees all; Member sees only own loans)
+// GET /api/loans
 router.get("/", protect, async (req, res) => {
   try {
-    const query = { shg: req.user.shg };
-    if (req.user.role !== "admin") {
-      query.borrower = req.user._id;
-    }
-
+    const query = req.user.role === "admin" ? {} : { borrower: req.user._id };
     const loans = await Loan.find(query)
       .populate("borrower", "memberId name phone")
       .sort({ createdAt: -1 });
@@ -36,9 +32,9 @@ router.post("/", protect, adminOnly, async (req, res) => {
       return res.status(400).json({ message: "Valid borrower, positive principal, and interest rate are required." });
     }
 
-    const borrower = await User.findOne({ _id: borrowerId, shg: req.user.shg });
+    const borrower = await User.findById(borrowerId);
     if (!borrower) {
-      return res.status(404).json({ message: "Borrower not found in this SHG." });
+      return res.status(404).json({ message: "Borrower not found." });
     }
 
     // NABARD/SHG 3x Savings Eligibility Rule
@@ -55,11 +51,10 @@ router.post("/", protect, adminOnly, async (req, res) => {
       });
     }
 
-    const count = await Loan.countDocuments({ shg: req.user.shg });
+    const count = await Loan.countDocuments();
     const loanId = `LN-${101 + count}`;
 
     const loan = await Loan.create({
-      shg: req.user.shg,
       loanId,
       borrower: borrower._id,
       principalAmount: principal.toNumber(),
@@ -75,10 +70,10 @@ router.post("/", protect, adminOnly, async (req, res) => {
   }
 });
 
-// POST /api/loans/:id/repay (Admin logs instalment)
+// POST /api/loans/:id/repay
 router.post("/:id/repay", protect, adminOnly, async (req, res) => {
   try {
-    const loan = await Loan.findOne({ _id: req.params.id, shg: req.user.shg });
+    const loan = await Loan.findById(req.params.id);
     if (!loan) return res.status(404).json({ message: "Loan not found." });
     if (loan.status === "Closed") return res.status(400).json({ message: "This loan is already closed." });
 
@@ -104,7 +99,6 @@ router.post("/:id/repay", protect, adminOnly, async (req, res) => {
     const newRemaining = currentRemaining.minus(principalPaid);
 
     const repayment = await Repayment.create({
-      shg: req.user.shg,
       loan: loan._id,
       borrower: loan.borrower,
       amountPaid: paid.toNumber(),
@@ -128,11 +122,7 @@ router.post("/:id/repay", protect, adminOnly, async (req, res) => {
 // GET /api/loans/repayments
 router.get("/repayments", protect, async (req, res) => {
   try {
-    const query = { shg: req.user.shg };
-    if (req.user.role !== "admin") {
-      query.borrower = req.user._id;
-    }
-
+    const query = req.user.role === "admin" ? {} : { borrower: req.user._id };
     const repayments = await Repayment.find(query)
       .populate("loan", "loanId")
       .populate("borrower", "memberId name")
@@ -144,4 +134,4 @@ router.get("/repayments", protect, async (req, res) => {
   }
 });
 
-module.exports = router;
+export default router;

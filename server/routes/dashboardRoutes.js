@@ -1,22 +1,21 @@
-﻿const express = require("express");
-const Decimal = require("decimal.js");
-const SHG = require("../models/SHG");
-const User = require("../models/User");
-const Savings = require("../models/Savings");
-const Loan = require("../models/Loan");
-const Repayment = require("../models/Repayment");
-const { protect } = require("../middleware/authMiddleware");
+﻿import express from "express";
+import Decimal from "decimal.js";
+import SHG from "../models/SHG.js";
+import User from "../models/User.js";
+import Savings from "../models/Savings.js";
+import Loan from "../models/Loan.js";
+import Repayment from "../models/Repayment.js";
+import { protect } from "../middleware/auth.js";
 
 const router = express.Router();
 
 // GET /api/dashboard/summary
 router.get("/summary", protect, async (req, res) => {
   try {
-    const shgId = req.user.shg;
-    const shg = await SHG.findById(shgId);
-    const members = await User.find({ shg: shgId, status: "Active" }).sort({ memberId: 1 });
-    const loans = await Loan.find({ shg: shgId });
-    const repayments = await Repayment.find({ shg: shgId });
+    const shg = await SHG.findOne();
+    const members = await User.find({ status: "Active" }).sort({ memberId: 1 });
+    const loans = await Loan.find({});
+    const repayments = await Repayment.find({});
 
     const totalGroupSavings = members.reduce(
       (sum, m) => sum.plus(m.totalSavings || 0),
@@ -55,8 +54,8 @@ router.get("/summary", protect, async (req, res) => {
       new Decimal(0)
     );
 
-    const savingsFilter = req.user.role === "admin" ? { shg: shgId } : { shg: shgId, member: req.user._id };
-    const repayFilter = req.user.role === "admin" ? { shg: shgId } : { shg: shgId, borrower: req.user._id };
+    const savingsFilter = req.user.role === "admin" ? {} : { member: req.user._id };
+    const repayFilter = req.user.role === "admin" ? {} : { borrower: req.user._id };
 
     const recentSavings = await Savings.find(savingsFilter)
       .populate("member", "memberId name")
@@ -95,8 +94,9 @@ router.get("/summary", protect, async (req, res) => {
       recentRepayments
     });
   } catch (err) {
+    console.error("Dashboard Error:", err);
     res.status(500).json({ message: "Failed to generate financial summary.", error: err.message });
   }
 });
 
-module.exports = router;
+export default router;
