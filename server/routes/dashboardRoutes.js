@@ -1,4 +1,4 @@
-﻿import express from "express";
+import express from "express";
 import Decimal from "decimal.js";
 import SHG from "../models/SHG.js";
 import User from "../models/User.js";
@@ -12,10 +12,11 @@ const router = express.Router();
 // GET /api/dashboard/summary
 router.get("/summary", protect, async (req, res) => {
   try {
-    const shg = await SHG.findOne();
-    const members = await User.find({ status: "Active" }).sort({ memberId: 1 });
-    const loans = await Loan.find({});
-    const repayments = await Repayment.find({});
+    const shgFilter = { shg: req.user.shg };
+    const shg = await SHG.findById(req.user.shg);
+    const members = await User.find({ ...shgFilter, status: "Active" }).sort({ memberId: 1 });
+    const loans = await Loan.find(shgFilter);
+    const repayments = await Repayment.find(shgFilter);
 
     const totalGroupSavings = members.reduce(
       (sum, m) => sum.plus(m.totalSavings || 0),
@@ -54,8 +55,8 @@ router.get("/summary", protect, async (req, res) => {
       new Decimal(0)
     );
 
-    const savingsFilter = req.user.role === "admin" ? {} : { member: req.user._id };
-    const repayFilter = req.user.role === "admin" ? {} : { borrower: req.user._id };
+    const savingsFilter = req.user.role === "admin" ? shgFilter : { ...shgFilter, member: req.user._id };
+    const repayFilter = req.user.role === "admin" ? shgFilter : { ...shgFilter, borrower: req.user._id };
 
     const recentSavings = await Savings.find(savingsFilter)
       .populate("member", "memberId name")

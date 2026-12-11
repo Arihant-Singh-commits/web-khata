@@ -1,4 +1,4 @@
-﻿import express from "express";
+import express from "express";
 import Decimal from "decimal.js";
 import Loan from "../models/Loan.js";
 import Repayment from "../models/Repayment.js";
@@ -10,7 +10,10 @@ const router = express.Router();
 // GET /api/loans
 router.get("/", protect, async (req, res) => {
   try {
-    const query = req.user.role === "admin" ? {} : { borrower: req.user._id };
+    const query = req.user.role === "admin"
+      ? { shg: req.user.shg }
+      : { shg: req.user.shg, borrower: req.user._id };
+
     const loans = await Loan.find(query)
       .populate("borrower", "memberId name phone")
       .sort({ createdAt: -1 });
@@ -21,7 +24,7 @@ router.get("/", protect, async (req, res) => {
   }
 });
 
-// POST /api/loans (Admin issues new loan with 3x savings eligibility check)
+// POST /api/loans
 router.post("/", protect, adminOnly, async (req, res) => {
   try {
     const { borrowerId, principalAmount, interestRate, tenureMonths, forceOverride } = req.body;
@@ -32,13 +35,12 @@ router.post("/", protect, adminOnly, async (req, res) => {
       return res.status(400).json({ message: "Valid borrower, positive principal, and interest rate are required." });
     }
 
-    const borrower = await User.findById(borrowerId);
+    const borrower = await User.findOne({ _id: borrowerId, shg: req.user.shg });
     if (!borrower) {
-      return res.status(404).json({ message: "Borrower not found." });
+      return res.status(404).json({ message: "Borrower not found in this SHG." });
     }
 
-    // NABARD/SHG 3x Savings Eligibility Rule
-    const activeLoans = await Loan.find({ borrower: borrower._id, status: "Active" });
+    const activeLoans = await Loan.find({ shg: req.user.shg, borrower: borrower._id, status: "Active" });
     const existingDebt = activeLoans.reduce(
       (sum, l) => sum.plus(l.remainingPrincipal),
       new Decimal(0)
@@ -47,14 +49,15 @@ router.post("/", protect, adminOnly, async (req, res) => {
 
     if (!forceOverride && principal.gt(maxEligible)) {
       return res.status(400).json({
-        message: `Loan exceeds 3x savings limit (Max eligible: ₹${Decimal.max(0, maxEligible).toNumber()}). Check "Override Limit" to approve.`
+        message: `Loan exceeds 3x savings limit (Max eligible: â‚¹${Decimal.max(0, maxEligible).toNumber()}). Check "Override Limit" to approve.`
       });
     }
 
-    const count = await Loan.countDocuments();
+    const count = await Loan.countDocuments({ shg: req.user.shg });
     const loanId = `LN-${101 + count}`;
 
     const loan = await Loan.create({
+      shg: req.user.shg,
       loanId,
       borrower: borrower._id,
       principalAmount: principal.toNumber(),
@@ -73,7 +76,7 @@ router.post("/", protect, adminOnly, async (req, res) => {
 // POST /api/loans/:id/repay
 router.post("/:id/repay", protect, adminOnly, async (req, res) => {
   try {
-    const loan = await Loan.findById(req.params.id);
+    const loan = await Loan.findOne({ _id: req.params.id, shg: req.user.shg });
     if (!loan) return res.status(404).json({ message: "Loan not found." });
     if (loan.status === "Closed") return res.status(400).json({ message: "This loan is already closed." });
 
@@ -99,6 +102,7 @@ router.post("/:id/repay", protect, adminOnly, async (req, res) => {
     const newRemaining = currentRemaining.minus(principalPaid);
 
     const repayment = await Repayment.create({
+      shg: req.user.shg,
       loan: loan._id,
       borrower: loan.borrower,
       amountPaid: paid.toNumber(),
@@ -122,7 +126,10 @@ router.post("/:id/repay", protect, adminOnly, async (req, res) => {
 // GET /api/loans/repayments
 router.get("/repayments", protect, async (req, res) => {
   try {
-    const query = req.user.role === "admin" ? {} : { borrower: req.user._id };
+    const query = req.user.role === "admin"
+      ? { shg: req.user.shg }
+      : { shg: req.user.shg, borrower: req.user._id };
+
     const repayments = await Repayment.find(query)
       .populate("loan", "loanId")
       .populate("borrower", "memberId name")

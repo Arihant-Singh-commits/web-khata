@@ -1,8 +1,9 @@
-﻿import mongoose from "mongoose";
+import mongoose from "mongoose";
 
 const loanSchema = new mongoose.Schema(
   {
-    loanId: { type: String, required: true, unique: true },
+    shg: { type: mongoose.Schema.Types.ObjectId, ref: "SHG", required: true },
+    loanId: { type: String, required: true },
     borrower: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     principalAmount: { type: Number, required: true, min: 1 },
     interestRate: { type: Number, required: true, min: 0 },
@@ -13,5 +14,7 @@ const loanSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+loanSchema.index({ shg: 1, loanId: 1 }, { unique: true });
 
 export default mongoose.model("Loan", loanSchema);

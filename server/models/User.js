@@ -1,8 +1,9 @@
-﻿import mongoose from "mongoose";
+import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
   {
-    memberId: { type: String, required: true, unique: true },
+    shg: { type: mongoose.Schema.Types.ObjectId, ref: "SHG", required: true },
+    memberId: { type: String, required: true },
     name: { type: String, required: true, trim: true },
     phone: { type: String, required: true },
     password: { type: String, required: true },
@@ -12,5 +13,7 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+userSchema.index({ shg: 1, memberId: 1 }, { unique: true });
 
 export default mongoose.model("User", userSchema);

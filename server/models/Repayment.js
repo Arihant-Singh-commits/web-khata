@@ -1,7 +1,8 @@
-﻿import mongoose from "mongoose";
+import mongoose from "mongoose";
 
 const repaymentSchema = new mongoose.Schema(
   {
+    shg: { type: mongoose.Schema.Types.ObjectId, ref: "SHG", required: true },
     loan: { type: mongoose.Schema.Types.ObjectId, ref: "Loan", required: true },
     borrower: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     paymentDate: { type: Date, default: Date.now },
