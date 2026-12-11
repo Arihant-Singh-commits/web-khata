@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, Search } from "lucide-react";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 
@@ -7,6 +7,7 @@ export default function Savings() {
   const { user } = useAuth();
   const [records, setRecords] = useState([]);
   const [members, setMembers] = useState([]);
+  const [search, setSearch] = useState("");
   const [form, setForm] = useState({
     memberId: "",
     amount: "",
@@ -38,6 +39,13 @@ export default function Savings() {
       setAlert({ type: "error", text: err.response?.data?.message || "Failed to record deposit." });
     }
   };
+
+  const filteredRecords = records.filter(
+    (r) =>
+      r.member?.name?.toLowerCase().includes(search.toLowerCase()) ||
+      r.member?.memberId?.toLowerCase().includes(search.toLowerCase()) ||
+      r.remarks?.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
     <div className="space-y-6">
@@ -112,6 +120,17 @@ export default function Savings() {
         </form>
       )}
 
+      <div className="relative max-w-sm">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+        <input
+          type="text"
+          placeholder="Filter by member or remarks..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-lg text-sm"
+        />
+      </div>
+
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
@@ -123,7 +142,7 @@ export default function Savings() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {records.map((r) => (
+            {filteredRecords.map((r) => (
               <tr key={r._id} className="hover:bg-slate-50">
                 <td className="px-5 py-3.5 text-slate-600">
                   {new Date(r.contributionDate).toLocaleDateString("en-IN")}

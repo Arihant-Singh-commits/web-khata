@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { HandCoins, CheckCircle2 } from "lucide-react";
+import { HandCoins, CheckCircle2, ShieldCheck } from "lucide-react";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 
@@ -8,18 +8,20 @@ export default function Loans() {
   const [loans, setLoans] = useState([]);
   const [repayments, setRepayments] = useState([]);
   const [members, setMembers] = useState([]);
+  const [loanFilter, setLoanFilter] = useState("All");
   const [loanForm, setLoanForm] = useState({
     borrowerId: "",
     principalAmount: "",
     interestRate: 2,
-    tenureMonths: 6
+    tenureMonths: 6,
+    forceOverride: false
   });
   const [repayForm, setRepayForm] = useState({
     loanId: "",
     amountPaid: "",
     interestCollected: ""
   });
-  const [msg, setMsg] = useState("");
+  const [alert, setAlert] = useState({ type: "", text: "" });
 
   const loadAll = () => {
     api.get("/loans").then((res) => setLoans(res.data));
@@ -33,16 +35,32 @@ export default function Loans() {
     loadAll();
   }, []);
 
+  // Live 3x Savings Eligibility Calculation
+  const selectedBorrower = members.find((m) => m._id === loanForm.borrowerId);
+  const borrowerActiveDebt = loans
+    .filter((l) => l.borrower?._id === loanForm.borrowerId && l.status === "Active")
+    .reduce((sum, l) => sum + Number(l.remainingPrincipal || 0), 0);
+  const maxEligibleLoan = selectedBorrower
+    ? Math.max(0, Number(selectedBorrower.totalSavings || 0) * 3 - borrowerActiveDebt)
+    : 0;
+
+  // Live EMI & Interest Preview
+  const pVal = Number(loanForm.principalAmount || 0);
+  const rVal = Number(loanForm.interestRate || 0);
+  const tVal = Math.max(1, Number(loanForm.tenureMonths || 1));
+  const firstMonthInterest = Number(((pVal * rVal) / 100).toFixed(2));
+  const estMonthlyInstallment = Number((pVal / tVal + firstMonthInterest).toFixed(2));
+
   const handleIssueLoan = async (e) => {
     e.preventDefault();
-    setMsg("");
+    setAlert({ type: "", text: "" });
     try {
       await api.post("/loans", loanForm);
-      setLoanForm({ borrowerId: "", principalAmount: "", interestRate: 2, tenureMonths: 6 });
-      setMsg("Loan disbursed successfully!");
+      setLoanForm({ borrowerId: "", principalAmount: "", interestRate: 2, tenureMonths: 6, forceOverride: false });
+      setAlert({ type: "success", text: "Loan disbursed successfully!" });
       loadAll();
     } catch (err) {
-      setMsg(err.response?.data?.message || "Failed to issue loan.");
+      setAlert({ type: "error", text: err.response?.data?.message || "Failed to issue loan." });
     }
   };
 
@@ -56,21 +74,22 @@ export default function Loans() {
 
   const handleRepay = async (e) => {
     e.preventDefault();
-    setMsg("");
+    setAlert({ type: "", text: "" });
     try {
       await api.post(`/loans/${repayForm.loanId}/repay`, {
         amountPaid: repayForm.amountPaid,
         interestCollected: repayForm.interestCollected
       });
       setRepayForm({ loanId: "", amountPaid: "", interestCollected: "" });
-      setMsg("Repayment recorded & principal updated!");
+      setAlert({ type: "success", text: "Repayment recorded & principal updated!" });
       loadAll();
     } catch (err) {
-      setMsg(err.response?.data?.message || "Failed to record repayment.");
+      setAlert({ type: "error", text: err.response?.data?.message || "Failed to record repayment." });
     }
   };
 
   const activeLoans = loans.filter((l) => l.status === "Active");
+  const filteredLoans = loans.filter((l) => loanFilter === "All" || l.status === loanFilter);
 
   return (
     <div className="space-y-6">
@@ -81,11 +100,21 @@ export default function Loans() {
         <p className="text-sm text-slate-500">Internal SHG credit disbursements and reducing-balance instalments</p>
       </div>
 
-      {msg && <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">{msg}</div>}
+      {alert.text && (
+        <div
+          className={`p-3 rounded-lg border text-sm ${
+            alert.type === "error"
+              ? "bg-red-50 border-red-200 text-red-700"
+              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+          }`}
+        >
+          {alert.text}
+        </div>
+      )}
 
       {user?.role === "admin" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Issue New Loan */}
+          {/* Issue New Loan + Eligibility & EMI Preview */}
           <form onSubmit={handleIssueLoan} className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
             <div className="flex items-center gap-2 font-semibold text-slate-900">
               <HandCoins className="w-4 h-4 text-amber-600" />
@@ -100,10 +129,23 @@ export default function Loans() {
               <option value="">Select Borrower</option>
               {members.map((m) => (
                 <option key={m._id} value={m._id}>
-                  {m.memberId} — {m.name}
+                  {m.memberId} — {m.name} (Savings: ₹{m.totalSavings || 0})
                 </option>
               ))}
             </select>
+
+            {selectedBorrower && (
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-slate-700 font-medium">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  3x Savings Credit Limit:
+                </span>
+                <span className="font-bold text-emerald-700">
+                  ₹{maxEligibleLoan.toLocaleString("en-IN")} eligible
+                </span>
+              </div>
+            )}
+
             <div className="grid grid-cols-3 gap-2">
               <input
                 type="number"
@@ -134,6 +176,23 @@ export default function Loans() {
                 className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
               />
             </div>
+
+            {pVal > 0 && (
+              <div className="text-xs text-slate-600 bg-amber-50/70 border border-amber-200 rounded-lg px-3 py-2 flex justify-between">
+                <span>Month-1 Interest: <strong>₹{firstMonthInterest}</strong></span>
+                <span>Est. Instalment: <strong>₹{estMonthlyInstallment}/mo</strong></span>
+              </div>
+            )}
+
+            <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={loanForm.forceOverride}
+                onChange={(e) => setLoanForm({ ...loanForm, forceOverride: e.target.checked })}
+              />
+              Override 3x savings eligibility limit (Special SHG Approval)
+            </label>
+
             <button
               type="submit"
               className="w-full bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium py-2 rounded-lg cursor-pointer"
@@ -192,9 +251,27 @@ export default function Loans() {
         </div>
       )}
 
-      {/* Loans Table */}
+      {/* Loans Table with Status Filter */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
-        <div className="px-5 py-4 border-b border-slate-100 font-semibold text-slate-900">Loan Ledger</div>
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <span className="font-semibold text-slate-900">Loan Ledger</span>
+          <div className="flex gap-1.5">
+            {["All", "Active", "Closed"].map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setLoanFilter(st)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer border ${
+                  loanFilter === st
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-600 border-slate-300 hover:bg-slate-100"
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
             <tr>
@@ -207,7 +284,7 @@ export default function Loans() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {loans.map((l) => (
+            {filteredLoans.map((l) => (
               <tr key={l._id}>
                 <td className="px-5 py-3.5 font-medium text-slate-900">{l.loanId}</td>
                 <td className="px-5 py-3.5 text-slate-700">{l.borrower?.name}</td>

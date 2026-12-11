@@ -1,5 +1,17 @@
 ﻿import { useEffect, useState } from "react";
 import { Wallet, HandCoins, Users, TrendingUp, PiggyBank, ArrowDownLeft } from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  PieChart,
+  Pie,
+  Cell,
+  Legend
+} from "recharts";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 
@@ -17,8 +29,14 @@ export default function Dashboard() {
   if (loading) return <div className="text-slate-500">Loading financial summary...</div>;
   if (!data) return <div className="text-red-600">Unable to load dashboard data.</div>;
 
-  const { shg, groupStats, personalStats, recentSavings, recentRepayments } = data;
+  const { shg, groupStats, personalStats, memberChartData = [], recentSavings, recentRepayments } = data;
   const fmt = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+
+  const corpusPieData = [
+    { name: "Available Cash Pool", value: Math.max(0, groupStats.availableCashPool), color: "#059669" },
+    { name: "Active Loans Out", value: groupStats.totalOutstandingLoans, color: "#d97706" },
+    { name: "Interest Earned", value: groupStats.totalInterestCollected, color: "#2563eb" }
+  ];
 
   return (
     <div className="space-y-6">
@@ -94,6 +112,49 @@ export default function Dashboard() {
             </div>
             <p className="text-2xl font-bold text-emerald-700">{fmt(groupStats.availableCashPool)}</p>
             <p className="text-xs text-slate-500 mt-1">Savings + Interest − Active Loans</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Visual Financial Analytics Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 className="font-semibold text-slate-900 mb-4">Member-Wise Thrift Savings (₹)</h3>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={memberChartData}>
+                <XAxis dataKey="memberId" tick={{ fontSize: 12 }} />
+                <YAxis tick={{ fontSize: 12 }} />
+                <Tooltip formatter={(val) => fmt(val)} />
+                <Bar dataKey="savings" name="Savings" fill="#059669" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 className="font-semibold text-slate-900 mb-4">Group Corpus Allocation</h3>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={corpusPieData}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={55}
+                  outerRadius={85}
+                  paddingAngle={4}
+                >
+                  {corpusPieData.map((entry, idx) => (
+                    <Cell key={idx} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip formatter={(val) => fmt(val)} />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
           </div>
         </div>
       </div>

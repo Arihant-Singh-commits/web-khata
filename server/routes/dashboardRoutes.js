@@ -1,99 +1,102 @@
-﻿import express from "express";
-import Decimal from "decimal.js";
-import SHG from "../models/SHG.js";
-import User from "../models/User.js";
-import Savings from "../models/Savings.js";
-import Loan from "../models/Loan.js";
-import Repayment from "../models/Repayment.js";
-import { protect } from "../middleware/auth.js";
+﻿const express = require("express");
+const Decimal = require("decimal.js");
+const SHG = require("../models/SHG");
+const User = require("../models/User");
+const Savings = require("../models/Savings");
+const Loan = require("../models/Loan");
+const Repayment = require("../models/Repayment");
+const { protect } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
 // GET /api/dashboard/summary
 router.get("/summary", protect, async (req, res) => {
   try {
-    const [shg, members, loans, repayments] = await Promise.all([
-      SHG.findOne(),
-      User.find({ status: "Active" }),
-      Loan.find(),
-      Repayment.find()
-    ]);
+    const shgId = req.user.shg;
+    const shg = await SHG.findById(shgId);
+    const members = await User.find({ shg: shgId, status: "Active" }).sort({ memberId: 1 });
+    const loans = await Loan.find({ shg: shgId });
+    const repayments = await Repayment.find({ shg: shgId });
 
     const totalGroupSavings = members.reduce(
-      (acc, m) => acc.plus(m.totalSavings || 0),
+      (sum, m) => sum.plus(m.totalSavings || 0),
       new Decimal(0)
-    ).toNumber();
+    );
 
     const totalLoansIssued = loans.reduce(
-      (acc, l) => acc.plus(l.principalAmount || 0),
+      (sum, l) => sum.plus(l.principalAmount || 0),
       new Decimal(0)
-    ).toNumber();
+    );
 
-    const totalOutstandingLoans = loans.reduce(
-      (acc, l) => acc.plus(l.remainingPrincipal || 0),
-      new Decimal(0)
-    ).toNumber();
-
-    const totalRepaymentsReceived = repayments.reduce(
-      (acc, r) => acc.plus(r.amountPaid || 0),
-      new Decimal(0)
-    ).toNumber();
+    const totalOutstandingLoans = loans
+      .filter((l) => l.status === "Active")
+      .reduce((sum, l) => sum.plus(l.remainingPrincipal || 0), new Decimal(0));
 
     const totalInterestCollected = repayments.reduce(
-      (acc, r) => acc.plus(r.interestCollected || 0),
+      (sum, r) => sum.plus(r.interestCollected || 0),
       new Decimal(0)
-    ).toNumber();
+    );
 
-    // Personal stats for logged-in user
-    const myLoans = loans.filter((l) => l.borrower.toString() === req.user._id.toString());
+    const totalRepaymentsReceived = repayments.reduce(
+      (sum, r) => sum.plus(r.amountPaid || 0),
+      new Decimal(0)
+    );
+
+    const availableCashPool = totalGroupSavings
+      .plus(totalInterestCollected)
+      .minus(totalOutstandingLoans);
+
+    const mySavings = new Decimal(req.user.totalSavings || 0);
+    const myLoans = loans.filter(
+      (l) => l.borrower.toString() === req.user._id.toString() && l.status === "Active"
+    );
     const myOutstandingLoan = myLoans.reduce(
-      (acc, l) => acc.plus(l.remainingPrincipal || 0),
+      (sum, l) => sum.plus(l.remainingPrincipal || 0),
       new Decimal(0)
-    ).toNumber();
+    );
 
-    const recentSavings = await Savings.find(
-      req.user.role === "admin" ? {} : { member: req.user._id }
-    )
+    const savingsFilter = req.user.role === "admin" ? { shg: shgId } : { shg: shgId, member: req.user._id };
+    const repayFilter = req.user.role === "admin" ? { shg: shgId } : { shg: shgId, borrower: req.user._id };
+
+    const recentSavings = await Savings.find(savingsFilter)
       .populate("member", "memberId name")
       .sort({ contributionDate: -1 })
       .limit(5);
 
-    const recentRepayments = await Repayment.find(
-      req.user.role === "admin" ? {} : { borrower: req.user._id }
-    )
+    const recentRepayments = await Repayment.find(repayFilter)
       .populate("loan", "loanId")
       .populate("borrower", "memberId name")
       .sort({ paymentDate: -1 })
       .limit(5);
 
+    const memberChartData = members.map((m) => ({
+      memberId: m.memberId,
+      name: m.name.split(" ")[0],
+      savings: Number(m.totalSavings || 0)
+    }));
+
     res.json({
       shg,
       groupStats: {
         activeMembers: members.length,
-        totalGroupSavings,
-        totalLoansIssued,
-        totalOutstandingLoans,
-        totalRepaymentsReceived,
-        totalInterestCollected,
-        availableCashPool: new Decimal(totalGroupSavings)
-          .plus(totalInterestCollected)
-          .minus(totalOutstandingLoans)
-          .toNumber()
+        totalGroupSavings: totalGroupSavings.toNumber(),
+        totalLoansIssued: totalLoansIssued.toNumber(),
+        totalOutstandingLoans: totalOutstandingLoans.toNumber(),
+        totalInterestCollected: totalInterestCollected.toNumber(),
+        totalRepaymentsReceived: totalRepaymentsReceived.toNumber(),
+        availableCashPool: availableCashPool.toNumber()
       },
       personalStats: {
-        memberId: req.user.memberId,
-        name: req.user.name,
-        role: req.user.role,
-        mySavings: req.user.totalSavings,
-        myOutstandingLoan,
-        activeLoanCount: myLoans.filter((l) => l.status === "Active").length
+        mySavings: mySavings.toNumber(),
+        myOutstandingLoan: myOutstandingLoan.toNumber()
       },
+      memberChartData,
       recentSavings,
       recentRepayments
     });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to generate financial summary.", error: err.message });
   }
 });
 
-export default router;
+module.exports = router;
