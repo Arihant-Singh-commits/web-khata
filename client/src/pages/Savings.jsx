@@ -13,7 +13,7 @@ export default function Savings() {
     contributionDate: new Date().toISOString().split("T")[0],
     remarks: "Monthly Thrift Savings"
   });
-  const [msg, setMsg] = useState("");
+  const [alert, setAlert] = useState({ type: "", text: "" });
 
   const loadData = () => {
     api.get("/savings").then((res) => setRecords(res.data));
@@ -28,14 +28,14 @@ export default function Savings() {
 
   const handleDeposit = async (e) => {
     e.preventDefault();
-    setMsg("");
+    setAlert({ type: "", text: "" });
     try {
       await api.post("/savings", form);
       setForm({ ...form, amount: "" });
-      setMsg("Savings deposit recorded!");
+      setAlert({ type: "success", text: "Savings deposit recorded!" });
       loadData();
     } catch (err) {
-      setMsg(err.response?.data?.message || "Failed to record deposit.");
+      setAlert({ type: "error", text: err.response?.data?.message || "Failed to record deposit." });
     }
   };
 
@@ -54,7 +54,17 @@ export default function Savings() {
             <PlusCircle className="w-4 h-4 text-emerald-600" />
             <span>Log Savings Deposit</span>
           </div>
-          {msg && <p className="text-sm text-emerald-700 bg-emerald-50 px-3 py-2 rounded-lg">{msg}</p>}
+          {alert.text && (
+            <p
+              className={`text-sm px-3 py-2 rounded-lg border ${
+                alert.type === "error"
+                  ? "text-red-700 bg-red-50 border-red-200"
+                  : "text-emerald-700 bg-emerald-50 border-emerald-200"
+              }`}
+            >
+              {alert.text}
+            </p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <select
               required
