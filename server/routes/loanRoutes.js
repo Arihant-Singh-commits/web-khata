@@ -2,6 +2,7 @@ import express from "express";
 import Decimal from "decimal.js";
 import Loan from "../models/Loan.js";
 import Repayment from "../models/Repayment.js";
+import Saving from "../models/Savings.js";
 import User from "../models/User.js";
 import { protect, adminOnly } from "../middleware/auth.js";
 
@@ -49,7 +50,34 @@ router.post("/", protect, adminOnly, async (req, res) => {
 
     if (!forceOverride && principal.gt(maxEligible)) {
       return res.status(400).json({
-        message: `Loan exceeds 3x savings limit (Max eligible: â‚¹${Decimal.max(0, maxEligible).toNumber()}). Check "Override Limit" to approve.`
+        message: `Loan exceeds 3x savings limit (Max eligible: \u20B9${Decimal.max(0, maxEligible).toNumber().toLocaleString("en-IN")}). Check "Override Limit" to approve.`
+      });
+    }
+
+    // Check available group cash pool before issuing
+    const [savingsAgg, loansAgg, repaysAgg] = await Promise.all([
+      Saving.aggregate([
+        { $match: { shg: req.user.shg } },
+        { $group: { _id: null, total: { $sum: "$amount" } } }
+      ]),
+      Loan.aggregate([
+        { $match: { shg: req.user.shg, status: "Active" } },
+        { $group: { _id: null, total: { $sum: "$remainingPrincipal" } } }
+      ]),
+      Repayment.aggregate([
+        { $match: { shg: req.user.shg } },
+        { $group: { _id: null, total: { $sum: "$interestCollected" } } }
+      ])
+    ]);
+
+    const totalSavings = savingsAgg[0]?.total || 0;
+    const totalOutstanding = loansAgg[0]?.total || 0;
+    const totalInterest = repaysAgg[0]?.total || 0;
+    const availableCashPool = Number((totalSavings + totalInterest - totalOutstanding).toFixed(2));
+
+    if (principal.gt(availableCashPool)) {
+      return res.status(400).json({
+        message: `Insufficient group funds. Available cash pool is \u20B9${availableCashPool.toLocaleString("en-IN")}.`
       });
     }
 

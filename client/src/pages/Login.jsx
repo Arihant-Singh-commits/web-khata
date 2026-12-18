@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Building2, Lock, User, ArrowRight, PlusCircle, ShieldCheck, Sparkles } from "lucide-react";
+import { BookOpen, Building2, Lock, User, ArrowRight, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
+import { R } from "../utils/format";
 
 export default function Login() {
   const [mode, setMode] = useState("login");
@@ -25,18 +26,12 @@ export default function Login() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchShgs = async () => {
-      try {
-        const { data } = await api.get("/auth/shgs");
+    api.get("/auth/shgs")
+      .then(({ data }) => {
         setShgs(data);
-        if (data.length > 0) {
-          setSelectedShgId(data[0]._id);
-        }
-      } catch (err) {
-        setError("Unable to load Self-Help Groups. Check backend server.");
-      }
-    };
-    fetchShgs();
+        if (data.length > 0) setSelectedShgId(data[0]._id);
+      })
+      .catch(() => setError("Unable to load Self-Help Groups. Check backend server."));
   }, []);
 
   const selectedShg = shgs.find((s) => s._id === selectedShgId);
@@ -82,66 +77,64 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-white/20 overflow-hidden">
-        {/* Top Hero Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950 text-white px-6 py-7 text-center relative overflow-hidden">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 shadow-lg shadow-emerald-500/30 mb-3">
-            <BookOpen className="w-7 h-7 stroke-[2.3]" />
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-white">
+      <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-20 max-w-xl w-full mx-auto">
+        <div className="flex items-center gap-2.5 mb-8">
+          <div className="w-8 h-8 rounded-lg bg-green-900 text-white flex items-center justify-center">
+            <BookOpen className="w-4 h-4" />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight">WEB-KHATA</h1>
-          <p className="text-emerald-200/80 text-xs mt-1 font-medium">
-            Multi-SHG Digital Thrift & Micro-Credit Ledger
+          <span className="font-bold text-lg tracking-tight text-stone-900">WEB-KHATA</span>
+        </div>
+
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-stone-900 tracking-tight">
+            {mode === "login" ? "Sign in to your group ledger" : "Register a new Self-Help Group"}
+          </h1>
+          <p className="text-sm text-stone-500 mt-1">
+            {mode === "login"
+              ? "Select your SHG and enter your member credentials."
+              : "Set up an isolated digital passbook with a founding treasurer account."}
           </p>
         </div>
 
-        {/* Mode Switcher */}
-        <div className="p-2 bg-slate-100/80 border-b border-slate-200/80">
-          <div className="grid grid-cols-2 gap-1.5 bg-slate-200/70 p-1 rounded-xl text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => { setMode("login"); setError(""); }}
-              className={`py-2 rounded-lg transition cursor-pointer ${
-                mode === "login"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Sign In to SHG
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMode("register"); setError(""); }}
-              className={`py-2 rounded-lg transition cursor-pointer ${
-                mode === "register"
-                  ? "bg-white text-emerald-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              + Register New SHG
-            </button>
-          </div>
+        <div className="flex border-b border-stone-200 mb-6 gap-6 text-sm font-medium">
+          <button
+            type="button"
+            onClick={() => { setMode("login"); setError(""); }}
+            className={`pb-2.5 border-b-2 transition cursor-pointer ${
+              mode === "login" ? "border-green-900 text-stone-900" : "border-transparent text-stone-500 hover:text-stone-800"
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMode("register"); setError(""); }}
+            className={`pb-2.5 border-b-2 transition cursor-pointer ${
+              mode === "register" ? "border-green-900 text-stone-900" : "border-transparent text-stone-500 hover:text-stone-800"
+            }`}
+          >
+            + Register New SHG
+          </button>
         </div>
 
-        {mode === "login" ? (
-          <form onSubmit={handleLogin} className="p-6 space-y-4">
-            {error && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
-                {error}
-              </div>
-            )}
+        {error && (
+          <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+            {error}
+          </div>
+        )}
 
+        {mode === "login" ? (
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Self-Help Group (SHG)
-              </label>
+              <label className="block text-xs font-semibold text-stone-700 mb-1.5">Self-Help Group</label>
               <div className="relative">
-                <Building2 className="w-4 h-4 text-emerald-600 absolute left-3.5 top-3" />
+                <Building2 className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
                 <select
                   required
                   value={selectedShgId}
                   onChange={(e) => setSelectedShgId(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2.5 text-sm font-medium border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  className="w-full pl-9 pr-3 py-2 text-sm border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-green-900/15 focus:border-green-900"
                 >
                   {shgs.length === 0 && <option value="">Loading SHGs...</option>}
                   {shgs.map((shg) => (
@@ -154,35 +147,31 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Member / Admin ID
-              </label>
+              <label className="block text-xs font-semibold text-stone-700 mb-1.5">Member / Admin ID</label>
               <div className="relative">
-                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <User className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
                 <input
                   type="text"
                   required
-                  placeholder="e.g. ADM-01 or MEM-01"
+                  placeholder="ADM-01 or MEM-01"
                   value={memberId}
                   onChange={(e) => setMemberId(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 uppercase"
+                  className="w-full pl-9 pr-3 py-2 text-sm font-mono-num uppercase border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-900/15 focus:border-green-900"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Password
-              </label>
+              <label className="block text-xs font-semibold text-stone-700 mb-1.5">Password</label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <Lock className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
                 <input
                   type="password"
                   required
-                  placeholder="||||||||"
+                  placeholder="Enter password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full pl-9 pr-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-900/15 focus:border-green-900"
                 />
               </div>
             </div>
@@ -190,23 +179,22 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading || !selectedShgId}
-              className="w-full bg-gradient-to-r from-slate-900 to-slate-800 hover:from-emerald-600 hover:to-teal-600 text-white font-semibold text-sm py-3 rounded-xl flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
+              className="w-full bg-green-900 hover:bg-green-950 text-white font-semibold text-sm py-2.5 rounded-lg flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
             >
-              {loading ? "Authenticating..." : "Open Khata Ledger"}
+              {loading ? "Signing in..." : "Open Khata Ledger"}
               <ArrowRight className="w-4 h-4" />
             </button>
 
-            <div className="pt-4 border-t border-slate-100">
-              <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-500 mb-2.5">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Instant Demo ({selectedShg ? selectedShg.groupId : "Select SHG"})</span>
-              </div>
+            <div className="pt-5 border-t border-stone-200 mt-5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-2.5">
+                Quick Demo Access {selectedShg ? "(" + selectedShg.groupId + ")" : ""}
+              </p>
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={!selectedShgId}
                   onClick={() => handleLogin(null, "ADM-01", "123456")}
-                  className="text-xs py-2.5 px-3 rounded-xl bg-emerald-50 text-emerald-800 font-semibold hover:bg-emerald-100 border border-emerald-200/80 transition cursor-pointer disabled:opacity-50"
+                  className="text-xs py-2 px-3 rounded-lg bg-[#FAF9F6] text-stone-800 font-semibold hover:bg-stone-100 border border-stone-200 transition cursor-pointer disabled:opacity-50"
                 >
                   Admin (ADM-01)
                 </button>
@@ -214,7 +202,7 @@ export default function Login() {
                   type="button"
                   disabled={!selectedShgId}
                   onClick={() => handleLogin(null, "MEM-01", "123456")}
-                  className="text-xs py-2.5 px-3 rounded-xl bg-sky-50 text-sky-800 font-semibold hover:bg-sky-100 border border-sky-200/80 transition cursor-pointer disabled:opacity-50"
+                  className="text-xs py-2 px-3 rounded-lg bg-[#FAF9F6] text-stone-800 font-semibold hover:bg-stone-100 border border-stone-200 transition cursor-pointer disabled:opacity-50"
                 >
                   Member (MEM-01)
                 </button>
@@ -222,115 +210,149 @@ export default function Login() {
             </div>
           </form>
         ) : (
-          <form onSubmit={handleRegisterShg} className="p-6 space-y-3.5">
-            {error && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
-                {error}
-              </div>
-            )}
-
+          <form onSubmit={handleRegisterShg} className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Group Code *
-                </label>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">Group Code *</label>
                 <input
                   type="text"
                   required
                   placeholder="SHG-BLR-03"
                   value={groupId}
                   onChange={(e) => setGroupId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3 py-2 text-sm font-mono-num uppercase border border-stone-300 rounded-lg focus:outline-none focus:border-green-900"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Interest % / Mo
-                </label>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">Interest % / Mo</label>
                 <input
                   type="number"
                   step="0.5"
                   min="0"
                   value={defaultInterestRate}
                   onChange={(e) => setDefaultInterestRate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3 py-2 text-sm font-mono-num border border-stone-300 rounded-lg focus:outline-none focus:border-green-900"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                SHG Name *
-              </label>
+              <label className="block text-xs font-semibold text-stone-700 mb-1">SHG Name *</label>
               <input
                 type="text"
                 required
                 placeholder="e.g. Narmada Mahila SHG"
                 value={shgName}
                 onChange={(e) => setShgName(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-green-900"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Village / Locality
-              </label>
+              <label className="block text-xs font-semibold text-stone-700 mb-1">Village / Locality</label>
               <input
                 type="text"
                 placeholder="e.g. Indiranagar, Bengaluru"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-green-900"
               />
             </div>
 
-            <div className="pt-2 border-t border-slate-100">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 uppercase tracking-wider mb-2">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Founding Treasurer Account (ID: ADM-01)
+            <div className="pt-2 border-t border-stone-200 space-y-2.5">
+              <p className="text-[11px] font-semibold text-green-900 uppercase tracking-wider">
+                Founding Treasurer (ID: ADM-01)
               </p>
-              <div className="space-y-2.5">
+              <input
+                type="text"
+                required
+                placeholder="Admin Full Name *"
+                value={adminName}
+                onChange={(e) => setAdminName(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-green-900"
+              />
+              <div className="grid grid-cols-2 gap-3">
                 <input
                   type="text"
                   required
-                  placeholder="Admin Full Name *"
-                  value={adminName}
-                  onChange={(e) => setAdminName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder="Phone Number *"
+                  value={adminPhone}
+                  onChange={(e) => setAdminPhone(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-green-900"
                 />
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Phone Number *"
-                    value={adminPhone}
-                    onChange={(e) => setAdminPhone(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    placeholder="Password (6+ chars) *"
-                    value={adminPassword}
-                    onChange={(e) => setAdminPassword(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="Password (6+ chars) *"
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:border-green-900"
+                />
               </div>
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold text-sm py-3 rounded-xl flex items-center justify-center gap-2 shadow-md transition cursor-pointer disabled:opacity-50"
+              className="w-full bg-green-900 hover:bg-green-950 text-white font-semibold text-sm py-2.5 rounded-lg transition cursor-pointer disabled:opacity-50"
             >
-              <PlusCircle className="w-4 h-4" />
               {loading ? "Creating SHG..." : "Create SHG & Open Ledger"}
             </button>
           </form>
         )}
+      </div>
+
+      {/* Right Panel: Tightened vertical rhythm */}
+      <div className="hidden lg:flex flex-col justify-center gap-10 bg-[#FAF9F6] border-l border-stone-200 p-12 xl:p-16">
+        <div className="max-w-md">
+          <p className="text-xs font-semibold uppercase tracking-widest text-green-900 mb-3">
+            Cooperative Banking, Digitized
+          </p>
+          <h2 className="text-3xl font-bold text-stone-900 leading-tight tracking-tight">
+            Transparent thrift savings and internal credit ledgers for Self-Help Groups.
+          </h2>
+          <ul className="mt-6 space-y-3 text-sm text-stone-600">
+            <li className="flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-green-900 mt-0.5 shrink-0" />
+              <span>Multi-tenant isolation: every SHG maintains its own members, savings, and loans.</span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-green-900 mt-0.5 shrink-0" />
+              <span>Automated 3x savings eligibility checks and reducing-balance interest tracking.</span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-green-900 mt-0.5 shrink-0" />
+              <span>Role-based views separating Treasurer ledger controls from Member passbooks.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div className="bg-white rounded-xl border border-stone-200 p-5 max-w-md shadow-xs">
+          <div className="flex items-center justify-between border-b border-stone-200 pb-3 mb-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">Sample Passbook Entry</p>
+              <p className="text-sm font-bold text-stone-900">Spandana Mahila SHG</p>
+            </div>
+            <span className="text-[11px] font-mono-num px-2 py-0.5 rounded bg-stone-100 border border-stone-200 text-stone-700">
+              SHG-BLR-01
+            </span>
+          </div>
+          <div className="space-y-2.5 text-xs">
+            <div className="flex items-center justify-between py-1 border-b border-stone-100">
+              <span className="text-stone-600">Monthly Thrift Deposit (MEM-01)</span>
+              <span className="font-mono-num font-semibold text-green-800">+{R}2,500</span>
+            </div>
+            <div className="flex items-center justify-between py-1 border-b border-stone-100">
+              <span className="text-stone-600">Loan Disbursement (LN-101)</span>
+              <span className="font-mono-num font-semibold text-amber-800">{R}8,000</span>
+            </div>
+            <div className="flex items-center justify-between py-1">
+              <span className="text-stone-600">Instalment Repaid (Interest + Principal)</span>
+              <span className="font-mono-num font-semibold text-stone-900">{R}1,100</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
